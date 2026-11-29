@@ -12,7 +12,7 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FEHLER ') + msg); if (
 
 const b = await Browser.launch({ width: 1500, height: 950 });
 try {
-  const p = await b.open('http://127.0.0.1:8765/');
+  const p = await b.open('http://127.0.0.1:8765/#mockpixoo');
   const R = 'document.getElementById("p").shadowRoot';
   await p.waitFor(`${R} && ${R}.querySelector('#modal:not([hidden])')`, 20000);
   await sleep(300);
@@ -94,6 +94,59 @@ try {
   fs.writeFileSync(path.join(out, 'export.yaml'), yaml);
   check(yaml.startsWith('- page_type: components') && (yaml.match(/page_type/g) || []).length === 2, 'YAML enthält beide Seiten');
   await shot(p, '07-yaml');
+  await p.eval(`${R}.querySelector('[data-act="m-close"]').click()`);
+
+  // ---- Auf Pixoo übertragen (simulierter Options-Dialog, #mockpixoo) ----
+  const P = 'document.getElementById("p")';
+  const openPush = async () => {
+    await p.eval(`${R}.querySelector('[data-act="push"]').click()`);
+    await p.waitFor(`${R}.querySelector('#push-actions [data-act="m-push"]') || ${R}.querySelector('#push-body .issue.fatal')`, 20000);
+  };
+  await openPush();
+  await shot(p, '09-push-pruefung');
+  const pushText = await p.eval(`${R}.querySelector('#push-body').innerText`);
+  check(/Seite 1/.test(pushText) && /Seite 2/.test(pushText) && /1 Seite\(n\) → neu: 2/.test(pushText), 'Prüfdialog listet beide Seiten und den Live-Stand');
+  await p.eval(`${R}.querySelector('[data-act="m-push"]').click()`);
+  await p.waitFor(`${R}.querySelector('#push-state') && !${R}.querySelector('#push-state').textContent.includes('Übertrage …')`, 15000);
+  const st = await p.eval(`${R}.querySelector('#push-state').innerText`);
+  check(/Übertragen\./.test(st), 'Übertragung meldet Erfolg: ' + st.trim());
+  const pushed = await p.eval(`JSON.stringify(window.__mock.pushed[0].pages_data)`);
+  const expected = await p.eval(`import('/www/pixoo-editor/core.js?v=1').then(c => JSON.stringify(c.emitProject(${P}.project)))`);
+  check(pushed === expected, 'Übertragene pages_data = Editor-Stand');
+  check(await p.eval(`!!window.__mock.pushed[0].ip_address && typeof window.__mock.pushed[0].scan_interval === 'number'`), 'IP und Intervall bleiben erhalten');
+  check(await p.eval(`JSON.parse(localStorage.getItem('pixoo-dev-store')).pixoo_editor_backups.length === 1`), 'Alter Stand wurde als Sicherung abgelegt');
+  await shot(p, '10-push-ok');
+  await p.eval(`${R}.querySelector('[data-act="m-close"]').click()`);
+
+  // Gleicher Stand nochmal -> Knopf gesperrt
+  await openPush();
+  check(await p.eval(`${R}.querySelector('[data-act="m-push"]').disabled && ${R}.querySelector('#push-body').innerText.includes('bereits genau')`), 'Unveränderter Stand: Übertragen gesperrt');
+  await p.eval(`${R}.querySelector('[data-act="m-close"]').click()`);
+
+  // Pixoo nicht erreichbar
+  await p.eval(`window.__mock.fail = true; ${P}.page.elements[0].x += 1; ${P}.changed()`);
+  await openPush();
+  await p.eval(`${R}.querySelector('[data-act="m-push"]').click()`);
+  await p.waitFor(`${R}.querySelector('#push-state') && ${R}.querySelector('#push-state').textContent.includes('Nicht übertragen')`, 15000);
+  check(await p.eval(`${R}.querySelector('#push-state').textContent.includes('nicht erreichbar') && window.__mock.pushed.length === 1`), 'Pixoo nicht erreichbar: klare Meldung, nichts übertragen');
+  await p.eval(`${R}.querySelector('[data-act="m-close"]').click(); window.__mock.fail = false`);
+
+  // Seite, die auf dem Pixoo abbrechen würde -> gesperrt
+  await p.eval(`(() => { const pr = ${P}.project; pr.pages[1].elements.push({ id: 'bad', type: 'code', name: 'Kaputt', x: 0, y: 0, tpl: "{{ 'abc' }}" }); ${P}.changed(); })()`);
+  await openPush();
+  check(await p.eval(`${R}.querySelector('[data-act="m-push"]').disabled && !!${R}.querySelector('#push-body .issue.fatal')`), 'Seite mit Abbruchfehler: Übertragen gesperrt');
+  await shot(p, '11-push-gesperrt');
+  await p.eval(`${R}.querySelector('[data-act="m-close"]').click()`);
+  await p.eval(`(() => { const pg = ${P}.project.pages[1]; pg.elements = pg.elements.filter(e => e.id !== 'bad'); ${P}.changed(); })()`);
+
+  // Wiederherstellen
+  await p.eval(`${R}.querySelector('[data-act="history"]').click()`);
+  await p.waitFor(`${R}.querySelector('[data-act="m-hist-restore"]')`);
+  await p.eval(`window.confirm = () => true; ${R}.querySelector('[data-act="m-hist-restore"]').click()`);
+  await p.waitFor(`${R}.querySelector('#hist-state') && ${R}.querySelector('#hist-state').textContent.includes('Wiederhergestellt')`, 15000);
+  check(await p.eval(`window.__mock.pushed.length === 2 && window.__mock.pushed[1].pages_data.length === 1`), 'Früheren Stand (1 Seite) wiederhergestellt');
+  await sleep(300);
+  await shot(p, '12-historie');
   await p.eval(`${R}.querySelector('[data-act="m-close"]').click()`);
 
   // Gespeichert?

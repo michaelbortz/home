@@ -59,6 +59,21 @@
       return send(msg);
     },
     callApi: async (method, path, body) => {
+      // #mockpixoo: Options-Dialog der Pixoo-Integration simulieren (liest einmal echt, schreibt nie an HA)
+      if (location.hash.includes('mockpixoo') && path.startsWith('config/config_entries/options/flow')) {
+        const M = window.__mock || (window.__mock = { n: 0, pushed: [], fail: false });
+        if (!M.values) {
+          const real = await (await fetch('/ha-api/config/config_entries/options/flow', { method: 'POST', body: JSON.stringify(body) })).json();
+          await fetch('/ha-api/config/config_entries/options/flow/' + real.flow_id, { method: 'DELETE' });
+          M.values = Object.fromEntries(real.data_schema.map(f => [f.name, f.default]));
+        }
+        if (method === 'POST' && path === 'config/config_entries/options/flow') return { flow_id: 'mock' + (++M.n), type: 'form', data_schema: Object.entries(M.values).map(([name, d]) => ({ name, default: d })) };
+        if (method === 'POST') {
+          if (M.fail) return { type: 'form', flow_id: path.split('/').pop(), errors: { ip_address: 'connection' } };
+          M.pushed.push(body); M.values = { ...M.values, ...body }; return { type: 'create_entry' };
+        }
+        return null;
+      }
       const r = await fetch('/ha-api/' + path, { method, body: body ? JSON.stringify(body) : undefined });
       const t = await r.text(); if (!r.ok) throw new Error(r.status + ' ' + t); return t ? JSON.parse(t) : null;
     },
