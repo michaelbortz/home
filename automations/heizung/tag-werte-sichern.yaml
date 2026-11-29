@@ -1,5 +1,7 @@
 # Automation (id 1770289735146): Heizung: Tag-Werte automatisch sichern
 # Gesichert aus Home Assistant am 2026-10-13, geändert am 2026-10-16 (Danfoss Ally statt Aqara W600).
+# 2026-11-29: Thermostate mit Status unavailable/unknown zählen in der Bedingung nicht mehr mit
+# (das abgebaute Danfoss hat die Sicherung seit 16.11. blockiert).
 
 id: "1770289735146"
 alias: "Heizung: Tag-Werte automatisch sichern"
@@ -17,7 +19,7 @@ conditions:
   - condition: "template"
     value_template: "{{ state_attr(trigger.entity_id, 'temperature') | float(0) > \n   states('input_number.temperatur_absenkung') | float(0) }}\n"
   - condition: "template"
-    value_template: "{% set limit = states('input_number.temperatur_absenkung') | float(0) %} {% set thermostats = [\n  'climate.thermostat_arbeitszimmer',\n  'climate.kuche',\n  'climate.thermostat_flur',\n  'climate.thermostat_wohnzimmer',\n  'climate.schlafzimmer_danfoss_ally'\n] %} {{ thermostats | map('state_attr', 'temperature') | map('float', 0) | select('le', limit) | list | count == 0 }}\n"
+    value_template: "{% set limit = states('input_number.temperatur_absenkung') | float(0) %} {% set thermostats = [\n  'climate.thermostat_arbeitszimmer',\n  'climate.kuche',\n  'climate.thermostat_flur',\n  'climate.thermostat_wohnzimmer',\n  'climate.schlafzimmer_danfoss_ally'\n] | reject('is_state', ['unavailable', 'unknown']) | list %} {{ thermostats | count > 0 and thermostats | map('state_attr', 'temperature') | map('float', 0) | select('le', limit) | list | count == 0 }}\n"
 actions:
   - action: "scene.create"
     data:
