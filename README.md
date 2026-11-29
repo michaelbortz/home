@@ -31,6 +31,7 @@ Sicherungen der Konfiguration, die in der Home-Assistant-Oberfläche gepflegt wi
 | Pfad | Inhalt |
 |---|---|
 | `pixoo64/pages.yaml` | Seiten der Divoom Pixoo 64 im Wohnzimmer (Uhr, Datum, Wetter, Temperaturen, Handys im WLAN, offene Fenster, Geschirrspüler-Status) |
+| `pixoo64/editor/` | Pixoo-Editor: HA-Panel zum grafischen Gestalten der Pixoo-Seiten (Texte, Sensoren, Pixel-Icons, Farbregeln, Live-Vorschau), siehe `pixoo64/editor/README.md` |
 | `automations/pixoo64-helligkeit.yaml` | Pixoo-Helligkeit nach Sonnenstand (1 % nachts, 30 % tagsüber, schaltet nie ein) |
 | `automations/wassersensor.yaml` | Wasserleck-Meldung über ntfy mit höchster Priorität (Aqara Wassersensor und Bad Wassersensor) |
 | `automations/steckdose-5-ausschalten.yaml` | Steckdose 5 nach eingestellter Zeit ausschalten, Meldung über ntfy |

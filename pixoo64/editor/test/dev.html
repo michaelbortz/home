@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixoo-Editor (Entwicklung)</title>
+<style>
+  /* Ungefähre HA-Farben (dunkles Theme), damit das Panel wie in HA aussieht */
+  html, body { margin: 0; height: 100%; }
+  body { --primary-color: #03a9f4; --rgb-primary-color: 3,169,244; --primary-background-color: #111111; --secondary-background-color: #282828;
+    --card-background-color: #1c1c1c; --primary-text-color: #e1e1e1; --secondary-text-color: #9b9b9b; --divider-color: rgba(225,225,225,.12);
+    --app-header-background-color: #101e24; --app-header-text-color: #e1e1e1; --error-color: #db4437; --warning-color: #ffa600; --text-primary-color: #fff; }
+  body.light { --primary-background-color: #fafafa; --secondary-background-color: #e5e5e5; --card-background-color: #fff; --primary-text-color: #212121; --secondary-text-color: #727272; --divider-color: rgba(0,0,0,.12); --app-header-background-color: #03a9f4; --app-header-text-color: #fff; }
+  ha-icon { display: inline-block; width: var(--mdc-icon-size, 24px); height: var(--mdc-icon-size, 24px); }
+</style>
+</head>
+<body>
+<pixoo-editor-panel id="p"></pixoo-editor-panel>
+<script type="module">
+  // Ersatz für <ha-icon>: zeigt das Kürzel (in HA rendert das Frontend echte MDI-Icons)
+  customElements.define('ha-icon', class extends HTMLElement {
+    static get observedAttributes() { return ['icon']; }
+    attributeChangedCallback() { const n = (this.getAttribute('icon') || '').replace('mdi:', ''); this.title = this.title || n; this.style.cssText = 'font: 10px monospace; overflow:hidden; text-align:center; line-height: var(--mdc-icon-size,24px); opacity:.8'; this.textContent = n.slice(0, 2); }
+  });
+  if (location.hash.includes('light')) document.body.classList.add('light');
+
+  // Minimaler hass-Ersatz über eine echte Websocket-Verbindung zu HA
+  const token = await (await fetch('/token')).text();
+  const ws = new WebSocket('ws://homeassistant.local:8123/api/websocket');
+  let id = 1; const pending = new Map(); const subs = new Map();
+  await new Promise((res, rej) => {
+    ws.onmessage = (ev) => {
+      const m = JSON.parse(ev.data);
+      if (m.type === 'auth_required') ws.send(JSON.stringify({ type: 'auth', access_token: token }));
+      else if (m.type === 'auth_ok') res();
+      else if (m.type === 'auth_invalid') rej(new Error('auth'));
+      else if (m.type === 'result' && pending.has(m.id)) { const p = pending.get(m.id); pending.delete(m.id); m.success ? p.res(m.result) : p.rej(m.error); }
+      else if (m.type === 'event' && subs.has(m.id)) subs.get(m.id)(m.event);
+    };
+  });
+  const send = (msg) => new Promise((res, rej) => { const i = id++; pending.set(i, { res, rej }); ws.send(JSON.stringify({ ...msg, id: i })); return i; });
+  const connection = {
+    subscribeMessage(cb, msg) {
+      const i = id++;
+      subs.set(i, cb);
+      return new Promise((res, rej) => {
+        pending.set(i, { res: () => res(async () => { subs.delete(i); await send({ type: 'unsubscribe_events', subscription: i }).catch(() => {}); }), rej: (e) => { subs.delete(i); rej(e); } });
+        ws.send(JSON.stringify({ ...msg, id: i }));
+      });
+    },
+  };
+  const states = Object.fromEntries((await send({ type: 'get_states' })).map(s => [s.entity_id, s]));
+  const store = JSON.parse(localStorage.getItem('pixoo-dev-store') || '{}');
+  const hass = {
+    states, connection,
+    callWS: async (msg) => {
+      if (msg.type === 'frontend/get_user_data') return { value: store[msg.key] ?? null };
+      if (msg.type === 'frontend/set_user_data') { store[msg.key] = msg.value; localStorage.setItem('pixoo-dev-store', JSON.stringify(store)); window.__saved = (window.__saved || 0) + 1; return null; }
+      return send(msg);
+    },
+    callApi: async (method, path, body) => {
+      const r = await fetch('/ha-api/' + path, { method, body: body ? JSON.stringify(body) : undefined });
+      const t = await r.text(); if (!r.ok) throw new Error(r.status + ' ' + t); return t ? JSON.parse(t) : null;
+    },
+  };
+  window.__hass = hass;
+  await import('/www/pixoo-editor/pixoo-editor-panel.js');
+  document.getElementById('p').hass = hass;
+</script>
+</body>
+</html>
