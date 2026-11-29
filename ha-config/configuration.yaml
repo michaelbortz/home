@@ -23,3 +23,19 @@ panel_custom:
     url_path: pixoo-editor
     module_url: /local/pixoo-editor/pixoo-editor-panel.js?v=0.1.0
     require_admin: true
+
+# Heizung: gesicherte Tageswerte aller Thermostate (seit 2026-11-29, ersetzt scene.heizung_tag_backup).
+# Wird von automations/heizung/tag-werte-sichern.yaml über das Ereignis heizung_tageswerte_speichern
+# gefüllt. Trigger-basierte Template-Sensoren stellt HA nach einem Neustart samt Attributen wieder her.
+template:
+  - triggers:
+      - trigger: event
+        event_type: heizung_tageswerte_speichern
+    sensor:
+      - name: Heizung Tageswerte
+        unique_id: heizung_tageswerte
+        icon: mdi:thermometer-check
+        state: "{{ trigger.event.data.werte | count }}"
+        attributes:
+          werte: "{{ trigger.event.data.werte }}"
+          gespeichert: "{{ now().isoformat() }}"

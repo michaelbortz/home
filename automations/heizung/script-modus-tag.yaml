@@ -1,20 +1,65 @@
 # Skript script.heizung_modus_tag_aktivieren: Heizung: Modus Tag aktivieren
 # Gesichert aus Home Assistant am 2026-10-13.
+# 2026-11-29 (Umbau): Setzt jedes erreichbare Thermostat auf seinen Wert aus sensor.heizung_tageswerte
+# (siehe tag-werte-sichern.yaml) statt scene.heizung_tag_backup zurückzuspielen, und startet danach den
+# Boost bei allen erreichbaren Thermostaten, die ihn können. Nicht erreichbare werden übersprungen.
+# Fehlen gespeicherte Werte, gibt es eine Benachrichtigung in HA.
 
 alias: "Heizung: Modus Tag aktivieren"
 icon: "mdi:fire"
 sequence:
-  - action: "scene.turn_on"
-    target:
-      entity_id: "scene.heizung_tag_backup"
-  - action: "climate.set_preset_mode"
-    target:
-      entity_id:
-        - "climate.thermostat_arbeitszimmer"
-        - "climate.kuche"
-        - "climate.thermostat_flur"
-        - "climate.thermostat_wohnzimmer"
-    data:
-      preset_mode: "boost"
+  - variables:
+      ex: "{{ label_entities('Nicht Heizung') }}"
+      verfuegbar: "{{ states.climate | rejectattr('entity_id', 'in', ex) | rejectattr('state', 'in', ['unavailable', 'unknown']) | map(attribute='entity_id') | list }}"
+      werte: "{{ state_attr('sensor.heizung_tageswerte', 'werte') or {} }}"
+      boost: >-
+        {%- set ns = namespace(l=[]) -%}
+        {%- for e in verfuegbar -%}
+          {%- if 'boost' in (state_attr(e, 'preset_modes') or []) -%}{%- set ns.l = ns.l + [e] -%}{%- endif -%}
+        {%- endfor -%}
+        {{ ns.l }}
+  - repeat:
+      for_each: "{{ verfuegbar | select('in', werte) | list }}"
+      sequence:
+        - variables:
+            w: "{{ werte[repeat.item] }}"
+            modi: "{{ state_attr(repeat.item, 'hvac_modes') or [] }}"
+        - if:
+            - condition: "template"
+              value_template: "{{ w.temperature is number }}"
+          then:
+            - action: "climate.set_temperature"
+              continue_on_error: true
+              target:
+                entity_id: "{{ repeat.item }}"
+              data:
+                temperature: "{{ w.temperature }}"
+                hvac_mode: "{{ w.hvac_mode if w.hvac_mode in modi else 'heat' }}"
+          else:
+            - action: "climate.set_hvac_mode"
+              continue_on_error: true
+              target:
+                entity_id: "{{ repeat.item }}"
+              data:
+                hvac_mode: "{{ w.hvac_mode if w.hvac_mode in modi else 'heat' }}"
+  - if:
+      - condition: "template"
+        value_template: "{{ verfuegbar | select('in', werte) | list | count == 0 }}"
+    then:
+      - action: "persistent_notification.create"
+        data:
+          notification_id: "heizung_tageswerte_fehlen"
+          title: "Heizung: keine Tageswerte gespeichert"
+          message: "Modus Tag konnte keine Solltemperaturen setzen, weil sensor.heizung_tageswerte leer ist. Einmal eine Temperatur von Hand ändern, dann wird gespeichert."
+  - if:
+      - condition: "template"
+        value_template: "{{ boost | count > 0 }}"
+    then:
+      - action: "climate.set_preset_mode"
+        continue_on_error: true
+        target:
+          entity_id: "{{ boost }}"
+        data:
+          preset_mode: "boost"
 mode: "single"
 description: ""

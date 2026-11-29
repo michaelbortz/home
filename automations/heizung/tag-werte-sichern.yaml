@@ -2,42 +2,50 @@
 # Gesichert aus Home Assistant am 2026-10-13, geändert am 2026-10-16 (Danfoss Ally statt Aqara W600).
 # 2026-11-29: Thermostate mit Status unavailable/unknown zählen in der Bedingung nicht mehr mit
 # (das abgebaute Danfoss hat die Sicherung seit 16.11. blockiert).
+# 2026-11-29 (Umbau): Gilt für alle Thermostate (climate.*) statt einer festen Liste. Ausnahmen bekommen
+# das Label „Nicht Heizung“. Gespeichert wird nicht mehr in scene.heizung_tag_backup (die überlebt
+# keinen Neustart), sondern über das Ereignis heizung_tageswerte_speichern im Sensor
+# sensor.heizung_tageswerte (trigger-basierter Template-Sensor in configuration.yaml, wird nach einem
+# Neustart wiederhergestellt).
+#
+# Ablauf: Ändert sich die Solltemperatur eines Thermostats und stehen danach alle erreichbaren
+# (nicht ausgeschalteten) Thermostate über input_number.temperatur_absenkung, werden die Werte aller
+# erreichbaren Thermostate gespeichert. Einträge von Thermostaten, die gerade nicht erreichbar sind,
+# bleiben erhalten. Einträge von Thermostaten, die es in HA nicht mehr gibt, fallen weg.
 
 id: "1770289735146"
 alias: "Heizung: Tag-Werte automatisch sichern"
-description: "Aktualisiert das Backup nur, wenn alle Heizungen über dem Limit stehen"
+description: "Speichert die Solltemperaturen aller Thermostate in sensor.heizung_tageswerte, wenn alle erreichbaren über dem Absenk-Limit stehen"
 triggers:
-  - entity_id:
-      - "climate.thermostat_arbeitszimmer"
-      - "climate.kuche"
-      - "climate.thermostat_flur"
-      - "climate.thermostat_wohnzimmer"
-      - "climate.schlafzimmer_danfoss_ally"
-    attribute: "temperature"
-    trigger: "state"
+  - trigger: "event"
+    event_type: "state_changed"
 conditions:
   - condition: "template"
-    value_template: "{{ state_attr(trigger.entity_id, 'temperature') | float(0) > \n   states('input_number.temperatur_absenkung') | float(0) }}\n"
+    value_template: >-
+      {%- set e = trigger.event.data -%}
+      {{ e.entity_id.startswith('climate.') and e.new_state is not none
+         and e.entity_id not in label_entities('Nicht Heizung')
+         and (e.old_state is none or e.old_state.attributes.get('temperature') != e.new_state.attributes.get('temperature')) }}
   - condition: "template"
-    value_template: "{% set limit = states('input_number.temperatur_absenkung') | float(0) %} {% set thermostats = [\n  'climate.thermostat_arbeitszimmer',\n  'climate.kuche',\n  'climate.thermostat_flur',\n  'climate.thermostat_wohnzimmer',\n  'climate.schlafzimmer_danfoss_ally'\n] | reject('is_state', ['unavailable', 'unknown']) | list %} {{ thermostats | count > 0 and thermostats | map('state_attr', 'temperature') | map('float', 0) | select('le', limit) | list | count == 0 }}\n"
+    value_template: >-
+      {%- set limit = states('input_number.temperatur_absenkung') | float(0) -%}
+      {%- set ex = label_entities('Nicht Heizung') -%}
+      {%- set th = states.climate | rejectattr('entity_id', 'in', ex) | rejectattr('state', 'in', ['unavailable', 'unknown', 'off']) | list -%}
+      {{ th | count > 0 and th | map(attribute='attributes.temperature') | map('float', 0) | select('le', limit) | list | count == 0 }}
 actions:
-  - action: "scene.create"
-    data:
-      scene_id: "heizung_tag_backup"
-      entities:
-        "climate.thermostat_arbeitszimmer":
-          state: "{{ states('climate.thermostat_arbeitszimmer') }}"
-          temperature: "{{ state_attr('climate.thermostat_arbeitszimmer', 'temperature') }}"
-        "climate.kuche":
-          state: "{{ states('climate.kuche') }}"
-          temperature: "{{ state_attr('climate.kuche', 'temperature') }}"
-        "climate.thermostat_flur":
-          state: "{{ states('climate.thermostat_flur') }}"
-          temperature: "{{ state_attr('climate.thermostat_flur', 'temperature') }}"
-        "climate.thermostat_wohnzimmer":
-          state: "{{ states('climate.thermostat_wohnzimmer') }}"
-          temperature: "{{ state_attr('climate.thermostat_wohnzimmer', 'temperature') }}"
-        "climate.schlafzimmer_danfoss_ally":
-          state: "heat"
-          temperature: "{{ state_attr('climate.schlafzimmer_danfoss_ally', 'temperature') }}"
+  - event: "heizung_tageswerte_speichern"
+    event_data:
+      werte: >-
+        {%- set ex = label_entities('Nicht Heizung') -%}
+        {%- set alle = states.climate | map(attribute='entity_id') | list -%}
+        {%- set alt = state_attr('sensor.heizung_tageswerte', 'werte') or {} -%}
+        {%- set ns = namespace(p=[]) -%}
+        {%- for e in alt if e in alle and e not in ex -%}
+          {%- set ns.p = ns.p + [(e, alt[e])] -%}
+        {%- endfor -%}
+        {%- for s in states.climate | rejectattr('entity_id', 'in', ex) | rejectattr('state', 'in', ['unavailable', 'unknown']) -%}
+          {%- set ns.p = ns.p + [(s.entity_id, {'name': s.name, 'temperature': s.attributes.temperature, 'hvac_mode': s.state})] -%}
+        {%- endfor -%}
+        {{ dict(ns.p) }}
 mode: "queued"
+max: 20

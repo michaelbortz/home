@@ -1,5 +1,7 @@
 # Automation (id 1768732953218): Lüften: Heizungen speichern & aus per Fenster
 # Gesichert aus Home Assistant am 2026-10-13, geändert am 2026-10-16 (Danfoss Ally statt Aqara W600).
+# 2026-11-29: Beim Öffnen werden alle erreichbaren Thermostate (climate.*) abgesenkt statt einer festen
+# Liste. Ausnahmen bekommen das Label „Nicht Heizung“.
 
 id: "1768732953218"
 alias: "Lüften: Heizungen speichern & aus per Fenster"
@@ -22,13 +24,9 @@ actions:
             id: "offnen"
         sequence:
           - action: "climate.set_temperature"
+            continue_on_error: true
             target:
-              entity_id:
-                - "climate.thermostat_arbeitszimmer"
-                - "climate.kuche"
-                - "climate.thermostat_flur"
-                - "climate.thermostat_wohnzimmer"
-                - "climate.schlafzimmer_danfoss_ally"
+              entity_id: "{{ states.climate | rejectattr('entity_id', 'in', label_entities('Nicht Heizung')) | rejectattr('state', 'in', ['unavailable', 'unknown']) | map(attribute='entity_id') | list }}"
             data:
               temperature: "{{ states('input_number.fenster_auf_temperatur') | float }}"
               hvac_mode: "heat"

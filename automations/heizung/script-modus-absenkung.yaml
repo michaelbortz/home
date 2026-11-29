@@ -1,19 +1,23 @@
 # Skript script.heizung_modus_absenkung_aktivieren: Heizung: Modus Absenkung aktivieren
 # Gesichert aus Home Assistant am 2026-10-13, geändert am 2026-10-16 (Danfoss Ally statt Aqara W600).
+# 2026-11-29 (Umbau): Senkt alle erreichbaren Thermostate (climate.*) ab statt einer festen Liste.
+# Ausnahmen bekommen das Label „Nicht Heizung“.
 
 alias: "Heizung: Modus Absenkung aktivieren"
 icon: "mdi:snowflake"
 sequence:
-  - action: "climate.set_temperature"
-    target:
-      entity_id:
-        - "climate.thermostat_arbeitszimmer"
-        - "climate.kuche"
-        - "climate.thermostat_flur"
-        - "climate.thermostat_wohnzimmer"
-        - "climate.schlafzimmer_danfoss_ally"
-    data:
-      temperature: "{{ states('input_number.temperatur_absenkung') | float }}"
-      hvac_mode: "heat"
+  - variables:
+      ziel: "{{ states.climate | rejectattr('entity_id', 'in', label_entities('Nicht Heizung')) | rejectattr('state', 'in', ['unavailable', 'unknown']) | map(attribute='entity_id') | list }}"
+  - if:
+      - condition: "template"
+        value_template: "{{ ziel | count > 0 }}"
+    then:
+      - action: "climate.set_temperature"
+        continue_on_error: true
+        target:
+          entity_id: "{{ ziel }}"
+        data:
+          temperature: "{{ states('input_number.temperatur_absenkung') | float }}"
+          hvac_mode: "heat"
 mode: "single"
 description: ""
