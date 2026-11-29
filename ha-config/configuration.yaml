@@ -15,3 +15,11 @@ panel_iframe:
     title: "Pixoo 64"
     icon: "mdi:matrix"
     url: "/config/integrations"
+# Pixoo-Editor (pixoo64/editor im Repo): grafischer Editor für die Pixoo-Seiten
+panel_custom:
+  - name: pixoo-editor-panel
+    sidebar_title: Pixoo-Editor
+    sidebar_icon: mdi:grid
+    url_path: pixoo-editor
+    module_url: /local/pixoo-editor/pixoo-editor-panel.js?v=0.1.0
+    require_admin: true
