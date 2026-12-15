@@ -841,10 +841,10 @@
     },
     {
         "id":  "dfb5caef87ce6508f744f30fd8d65a3d",
-        "name":  "0xcc36bbfffe0154bf",
+        "name":  "Schalter Staubsauger",
         "name_by_user":  null,
-        "area_id":  null,
-        "area":  null,
+        "area_id":  "flur",
+        "area":  "Flur",
         "manufacturer":  "SONOFF",
         "model":  "Wireless button",
         "disabled_by":  null

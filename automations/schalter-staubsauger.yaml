@@ -1,0 +1,33 @@
+# Automation: automation.schalter_staubsauger_steckdose_staubsauger (id schalter_staubsauger)
+#
+# SNZB-01P „Schalter Staubsauger“ (0xcc36bbfffe0154bf) im Flur schaltet
+# switch.steckdose_5 (Steckdose Staubsauger, ebenfalls Flur), angelernt 2026-12-15:
+# einmal drücken = ein, lange drücken = aus, zweimal drücken = frei.
+# Gleiche Belegung wie „Schalter PC“. Das automatische Ausschalten nach
+# Timer (steckdose-5-ausschalten.yaml) greift auch beim Einschalten per Knopf.
+
+alias: "Schalter Staubsauger: Steckdose Staubsauger"
+description: "SNZB-01P im Flur: einmal drücken = Staubsauger-Steckdose ein, lange drücken = aus"
+triggers:
+  - trigger: state
+    entity_id: event.schalter_staubsauger_action
+conditions:
+  - condition: template
+    value_template: "{{ trigger.from_state.state not in ['unavailable'] and trigger.to_state.state not in ['unavailable','unknown'] }}"
+actions:
+  - choose:
+      - conditions:
+          - condition: template
+            value_template: "{{ trigger.to_state.attributes.event_type == 'single' }}"
+        sequence:
+          - action: switch.turn_on
+            target:
+              entity_id: switch.steckdose_5
+      - conditions:
+          - condition: template
+            value_template: "{{ trigger.to_state.attributes.event_type == 'long' }}"
+        sequence:
+          - action: switch.turn_off
+            target:
+              entity_id: switch.steckdose_5
+mode: single
