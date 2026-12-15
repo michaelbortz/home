@@ -44,6 +44,7 @@ Sicherungen der Konfiguration, die in der Home-Assistant-Oberfläche gepflegt wi
 | `zigbee2mqtt/addon-options.yaml` | Add-on-Optionen von Zigbee2MQTT (Verbindung zum Zigbee-Dongle) |
 | `zigbee2mqtt/devices.json` | Geräte-Einstellungen aus Zigbee2MQTT (Namen und Optionen wie `battery_voltage_range`), gelesen aus `zigbee2mqtt/bridge/info` |
 | `bsi-ntfy/` | Beruflich: BSI-Sicherheitswarnungen (CERT-Bund WID) per ntfy, läuft auf dem Hetzner-Webhosting unter https://ntfy.fbortz.de, eigener Topic. Details in `bsi-ntfy/README.md` |
+| `webmail/` | SnappyMail unter https://webmail.fbortz.de (Hetzner-Webhosting): Theme `FbortzNextcloud` und Plugin `fbortz-unicorn`, das das Einhorn von fbortz.de auf die Anmeldeseite setzt. Details in `webmail/README.md` |
 | `temp/` | Lokale Ablage für Logs und Ähnliches, wird nicht eingecheckt |
 
 Wenn in Home Assistant etwas geändert wird, die passende Datei hier mit aktualisieren.
