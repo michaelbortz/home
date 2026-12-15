@@ -341,7 +341,7 @@
     },
     {
         "id":  "5291989363d36142e10c6ff5dc5efe4b",
-        "name":  "PC-78-6C-84-BC-98-4E",
+        "name":  "C412A7323034",
         "name_by_user":  null,
         "area_id":  null,
         "area":  null,
@@ -827,6 +827,26 @@
         "area":  "Wohnzimmer",
         "manufacturer":  "Tasmota",
         "model":  "WS EL01 DE",
+        "disabled_by":  null
+    },
+    {
+        "id":  "b8695d5b91c8076cc89f96397562b89a",
+        "name":  "ManuOnePc",
+        "name_by_user":  null,
+        "area_id":  null,
+        "area":  null,
+        "manufacturer":  "FRITZ!",
+        "model":  "FRITZ!Box Tracked device",
+        "disabled_by":  null
+    },
+    {
+        "id":  "dfb5caef87ce6508f744f30fd8d65a3d",
+        "name":  "0xcc36bbfffe0154bf",
+        "name_by_user":  null,
+        "area_id":  null,
+        "area":  null,
+        "manufacturer":  "SONOFF",
+        "model":  "Wireless button",
         "disabled_by":  null
     }
 ]
