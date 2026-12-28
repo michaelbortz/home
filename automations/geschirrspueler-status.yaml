@@ -16,6 +16,11 @@
 #                     obwohl der Strom auf 0 A fiel. „Fertig“ kam deshalb nie.
 #   Fertig -> Ausräumen: Tür länger als 45 Sekunden offen (seit 2026-11-18)
 #   Ausräumen -> Bereit: Tür wieder zu
+#   Fertig/Ausräumen -> Läuft: mehr als 20 W für 2 Minuten (seit 2026-12-28). Absicherung, falls der
+#                     Türsensor das Ausräumen nicht meldet: Am 28.12. kam das Öffnen um 13:58 nicht bei
+#                     HA an (nur 3 s „offen“ um 14:02), der Status blieb auf „Fertig“ hängen.
+#                     Nach dem Programm bleibt die Leistung niedrig (bis 2,7 W); beim Start
+#                     springt sie nach etwa 1,5 Minuten auf 50–78 W (Umwälzpumpe).
 # Tür nur kurz auf (unter 45 s, z. B. Dampf rauslassen): bleibt „Fertig“.
 # Die Grenzwerte sind geschätzt und nach dem ersten Spülgang anhand der Leistungskurve
 # zu prüfen. Achtung Trocknungsphase: Viele Geräte ziehen dabei kaum Strom.
@@ -31,6 +36,11 @@ triggers:
     above: 2
     for: "00:01:00"
     id: laeuft
+  - trigger: numeric_state
+    entity_id: sensor.steckdose_geschirrspuler_power
+    above: 20
+    for: "00:02:00"
+    id: laeuft_neu
   - trigger: numeric_state
     entity_id: sensor.steckdose_geschirrspuler_power
     below: 1
@@ -58,6 +68,20 @@ actions:
           - condition: state
             entity_id: input_select.geschirrspuler_status
             state: Bereit
+        sequence:
+          - action: input_select.select_option
+            target:
+              entity_id: input_select.geschirrspuler_status
+            data:
+              option: Läuft
+      - conditions:
+          - condition: trigger
+            id: laeuft_neu
+          - condition: state
+            entity_id: input_select.geschirrspuler_status
+            state:
+              - Fertig
+              - Ausräumen
         sequence:
           - action: input_select.select_option
             target:
