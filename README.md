@@ -125,6 +125,16 @@ Wenn er im Bad hängt: in der CCU3 und in Home Assistant umbenennen (z. B. `clim
 
 **Hinweis zum Ändern per API:** Die Pixoo-Seiten stehen im Options-Flow im Feld `default`, nicht in `suggested_value`. Die Antwort muss als UTF-8 gelesen werden, sonst wird „°“ zu „Â°“. Ein Fehler beim Speichern (leere `pages_data`) bringt die Integration zum Absturz, und sie lässt sich erst nach einem Neustart von HA wieder laden.
 
+### Zigbee-Steckdosen fallen reihenweise aus, WLAN auf Kanal 1 (2026-12-29)
+
+**Symptom:** Ab dem 28.12. gegen 17:28 Uhr waren Steckdose 1–4, die Lampe im Arbeitszimmer und die Steckdose Geschirrspüler immer wieder `unavailable`. Am 29.12. fiel die Steckdose Geschirrspüler mitten im Spülgang aus (letzter Messwert 11:36 Uhr), deshalb blieb der Status auf „Läuft“ und „Fertig“ kam nie. Zigbee2MQTT meldete „Delivery failed“ und `ROUTE_ERROR_…`. Die Steckdose PC war nicht betroffen.
+
+**Ursache (sehr wahrscheinlich):** Der GL-BE3600 funkte auf 2,4 GHz auf **WLAN-Kanal 1**. Der liegt im selben Frequenzbereich wie unser **Zigbee-Kanal 11**. Ob der Router erst am 28.12. auf Kanal 1 gewechselt hat, ist nicht bekannt.
+
+**Lösung:** 2,4-GHz-Kanal am GL-BE3600 auf **11** und an der Fritzbox auf **6** gestellt. Direkt danach antworteten alle 8 abgefragten Geräte wieder. Den Dongle und die Steckdose Geschirrspüler vom Strom zu nehmen hatte vorher nicht geholfen.
+
+**Merken:** Den 2,4-GHz-Kanal an beiden Routern fest einstellen, nicht auf „Auto“ und nicht auf 1. Den Zigbee-Kanal nicht ändern, sonst müssen eventuell Geräte neu angelernt werden. Die Steckdose Geschirrspüler bleibt nach einem Stromausfall oder dem Ausstecken aus (`power_on_behavior: off`) und muss danach wieder eingeschaltet werden.
+
 ### Aqara-Temperatursensoren zeigen viel zu früh 0 % Batterie (2026-11-17)
 
 **Symptom:** Aqara Sensor 6 (Wohnzimmer) und 7 (Flur) zeigten seit Ende September bzw. Mitte Juli 0 % Batterie, meldeten aber weiter zuverlässig Temperatur und Feuchte.
