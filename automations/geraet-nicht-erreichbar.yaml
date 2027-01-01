@@ -1,0 +1,86 @@
+# Automation: automation.gerat_nicht_erreichbar (id 1798797600001)
+#
+# Meldet über ntfy (notify.handy_frau, normale Priorität), wenn ein Gerät ausfällt.
+# Läuft alle 5 min und meldet jeden Ausfall einmal, mehrere gleichzeitige zusammen:
+#   - Zigbee, Homematic-Thermostate, Steckdose Fernseher (Tasmota), Pixoo:
+#     alle Entitäten seit 1 h „unavailable“
+#   - feste Netzwerkgeräte (Liste „netzwerk“): seit 1 h „not_home“ in der Fritzbox
+#   - Klimasensoren: seit 2 h kein neuer Wert. Zigbee2MQTT meldet Batteriegeräte erst
+#     nach 25 h ohne Nachricht als „unavailable“ (passive timeout 1500 min). Die
+#     Klimasensoren senden etwa stündlich, 1 h wäre also zu knapp. Bleibt der Sensor
+#     weg, kommt nach gut einem Tag noch eine Meldung.
+#   - Fenster-, Tür- und Wassersensoren: nach 4 h. Für sie ist in Zigbee2MQTT seit
+#     2027-01-01 availability.timeout 180 (min) gesetzt, dazu kommt die 1 h von oben.
+#     Sie senden alle 50–55 min, es müssen also drei Meldungen in Folge fehlen.
+#     Bei neuen Sensoren dieser Art ebenso setzen, siehe zigbee2mqtt/devices.json.
+# Bei Schaltern und Fernbedienung fällt ein Ausfall erst nach etwa 26 h auf.
+#
+# Neue Geräte sind automatisch dabei. Ausgenommen (Liste „ausnahmen“):
+#   - Danfoss Ally und Thermostat Schlafzimmer: abgebaut. Nach der Montage hier entfernen.
+#   - Lampe Arbeitszimmer: täglich stundenlang „unavailable“, vermutlich am Schalter aus.
+#
+# Nach einem Neustart von HA beginnen die Zeiten neu, noch ausgefallene Geräte werden
+# dann erneut gemeldet.
+
+alias: Gerät nicht erreichbar
+description: Meldet Geräte, die 1 h nicht erreichbar sind, und Klimasensoren, die 2 h nichts senden
+triggers:
+  - trigger: time_pattern
+    minutes: /5
+conditions: []
+actions:
+  - variables:
+      ausnahmen:
+        - climate.schlafzimmer_danfoss_ally
+        - climate.thermostat_schlafzimmer
+        - light.lampe_arbeitszimmer
+      netzwerk:
+        - device_tracker.gl_be3600_4
+        - device_tracker.devolopowerlinerouter
+        - device_tracker.devolopowerlinewlan
+        - device_tracker.dongle_m_1fb4_2
+        - device_tracker.alt_ccu3_webui
+      ausfaelle: >-
+        {% set jetzt = now().replace(second=0, microsecond=0) %}
+        {% set ns = namespace(liste=[]) %}
+        {% set ids = (integration_entities('mqtt') + integration_entities('homematicip_local')
+          + integration_entities('tasmota') + integration_entities('divoom_pixoo'))
+          | map('device_id') | reject('none') | unique | list %}
+        {% for d in ids if 'RCV' not in (device_attr(d, 'model') | string) %}
+          {% set alle = device_entities(d) %}
+          {% set e = expand(alle) | list %}
+          {% if e and not (alle | select('in', ausnahmen) | list) %}
+            {% set name = device_attr(d, 'name_by_user') or device_attr(d, 'name') %}
+            {% if e | rejectattr('state', 'eq', 'unavailable') | list | count == 0 %}
+              {% set seit = e | map(attribute='last_changed') | max %}
+              {% set min = (jetzt - seit).total_seconds() / 60 %}
+              {% if 60 <= min < 65 %}
+                {% set ns.liste = ns.liste + [name ~ ': seit 1 Stunde nicht erreichbar'] %}
+              {% endif %}
+            {% elif device_attr(d, 'model') == 'Temperature and humidity sensor' %}
+              {% set seit = e | map(attribute='last_reported') | max %}
+              {% set min = (jetzt - seit).total_seconds() / 60 %}
+              {% if 120 <= min < 125 %}
+                {% set ns.liste = ns.liste + [name ~ ': seit 2 Stunden kein neuer Wert (Batterie?)'] %}
+              {% endif %}
+            {% endif %}
+          {% endif %}
+        {% endfor %}
+        {% for s in expand(netzwerk) if s.state in ['not_home', 'unavailable'] %}
+          {% set min = (jetzt - s.last_changed).total_seconds() / 60 %}
+          {% if 60 <= min < 65 %}
+            {% set ns.liste = ns.liste + [s.name ~ ': seit 1 Stunde nicht im Netz'] %}
+          {% endif %}
+        {% endfor %}
+        {{ ns.liste }}
+  - condition: template
+    value_template: "{{ ausfaelle | count > 0 }}"
+  - action: ntfy.publish
+    target:
+      entity_id: notify.handy_frau
+    data:
+      title: Gerät nicht erreichbar
+      message: "{{ ausfaelle | join('\n') }}"
+      tags:
+        - warning
+mode: single

@@ -36,6 +36,7 @@ Sicherungen der Konfiguration, die in der Home-Assistant-Oberfläche gepflegt wi
 | `automations/wassersensor.yaml` | Wasserleck-Meldung über ntfy mit höchster Priorität (Aqara Wassersensor und Bad Wassersensor) |
 | `automations/steckdose-5-ausschalten.yaml` | Steckdose 5 nach eingestellter Zeit ausschalten, Meldung über ntfy |
 | `automations/geschirrspueler-status.yaml` | Status des Geschirrspülers (Bereit / Läuft / Fertig / Ausräumen) in `input_select.geschirrspuler_status`, aus Leistung der Steckdose und Türsensor; bei „Fertig“ Meldung über ntfy |
+| `automations/geraet-nicht-erreichbar.yaml` | Meldung über ntfy, wenn ein Gerät (Zigbee, Thermostate, Pixoo, feste Netzwerkgeräte) 1 h nicht erreichbar ist oder ein Klimasensor 2 h nichts sendet. Fenster-, Tür- und Wassersensoren nach 4 h (in Zigbee2MQTT `availability.timeout` 180 min statt 1500); Ausnahmen stehen in der Datei |
 | `automations/schalter-pc-steckdose.yaml` | SNZB-01P „Schalter PC“: kurz drücken = PC-Steckdose ein, lang drücken = aus |
 | `automations/schalter-staubsauger.yaml` | SNZB-01P „Schalter Staubsauger“ im Flur: kurz drücken = Staubsauger-Steckdose (`switch.steckdose_5`) ein, lang drücken = aus |
 | `automations/steckdose-pc-aus-ohne-verbrauch.yaml` | PC-Steckdose aus, wenn 2 min unter 18 W (PC heruntergefahren, ohne Laden ca. 6–7 W; Handy laden am Flexispot-Schreibtisch ca. 21 W hält sie an); nach dem Einschalten 10 min Schonfrist |
@@ -43,7 +44,7 @@ Sicherungen der Konfiguration, die in der Home-Assistant-Oberfläche gepflegt wi
 | `dashboards/` | Dashboards im Speichermodus als JSON, wie in Home Assistant gespeichert (`dashboard-test.json` = „Standard Dashboard“ mit Zuhause, Sensoren, Heizung; `map.json` = Karte). Die Übersicht ist automatisch erzeugt und hat keine eigene Konfiguration |
 | `geraete/devices.json` | Geräte aus Home Assistant mit Anzeigename (`name_by_user`) und Raum. Umbenannt werden nur Anzeigenamen, die Entitäts-IDs (z. B. `sensor.aqara_sensor_2_temperature` = „Klima Arbeitszimmer“) bleiben, weil Dashboard, Pixoo und Automationen daran hängen |
 | `zigbee2mqtt/addon-options.yaml` | Add-on-Optionen von Zigbee2MQTT (Verbindung zum Zigbee-Dongle) |
-| `zigbee2mqtt/devices.json` | Geräte-Einstellungen aus Zigbee2MQTT (Namen und Optionen wie `battery_voltage_range`), gelesen aus `zigbee2mqtt/bridge/info` |
+| `zigbee2mqtt/devices.json` | Geräte-Einstellungen aus Zigbee2MQTT (Namen und Optionen wie `battery_voltage_range` und `availability`), gelesen aus `zigbee2mqtt/bridge/info` |
 | `bsi-ntfy/` | Beruflich: BSI-Sicherheitswarnungen (CERT-Bund WID) per ntfy, läuft auf dem Hetzner-Webhosting unter https://ntfy.fbortz.de, eigener Topic. Details in `bsi-ntfy/README.md` |
 | `webmail/` | SnappyMail unter https://webmail.fbortz.de (Hetzner-Webhosting): Theme `FbortzNextcloud` und Plugin `fbortz-unicorn`, das das Einhorn von fbortz.de auf die Anmeldeseite setzt. Details in `webmail/README.md` |
 | `temp/` | Lokale Ablage für Logs und Ähnliches, wird nicht eingecheckt |
@@ -151,6 +152,13 @@ Payload: {"id":"Aqara Sensor 7","options":{"battery_voltage_range":{"min":2600,"
 Neue Aqara-Sensoren genauso einstellen. Fällt ein Sensor aus, die Spannung davor notieren und `min` anpassen.
 
 ## Ideen für später
+
+### Automationen bei ausgefallenen Sensoren (Stand 2027-01-01, bewusst noch nicht geändert)
+
+Seit 2027-01-01 gelten die Fenster-, Tür- und Wassersensoren nach 3 h ohne Nachricht als `unavailable` (vorher 25 h). Gemessen senden sie alle 50–55 min. Dadurch können zwei schon vorher vorhandene Schwachstellen früher auftreten:
+
+- **Wasseralarm** (`automations/wassersensor.yaml`): löst nur bei `off` → `on` aus. Meldet sich ein nicht erreichbarer Sensor direkt mit „feucht“ zurück (`unavailable` → `on`), könnte der Alarm ausbleiben. Abhilfe: auch `unavailable` und `unknown` als Ausgangszustand zulassen.
+- **Nachtabsenkung** (`automations/heizung/nacht-tag-sommer.yaml`): läuft nur, wenn das Wohnzimmerfenster `off` (zu) meldet. Ist der Sensor ausgefallen, wird nachts nicht abgesenkt und morgens nicht wieder hochgeheizt. Abhilfe: Bedingung auf „nicht `on`“ ändern.
 
 ### Lokale Sprachsteuerung (Stand 2026-10-25)
 

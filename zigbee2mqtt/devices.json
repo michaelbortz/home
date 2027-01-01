@@ -47,6 +47,9 @@
     "friendly_name": "Aqara Sensor 1"
   },
   "0x00158d000af0b8e4": {
+    "availability": {
+      "timeout": 180
+    },
     "battery_voltage_range": {
       "max": 3000,
       "min": 2600
@@ -68,12 +71,27 @@
     "friendly_name": "Aqara Sensor 6"
   },
   "0x00158d008c68b40b": {
+    "availability": {
+      "timeout": 180
+    },
     "friendly_name": "Fenster Sensor Bad - Aqara"
   },
   "0x54ef44100142bf54": {
+    "availability": {
+      "timeout": 180
+    },
     "friendly_name": "Fenster Sensor Wohnzimmer - Aqara"
   },
+  "0x54ef441001611bf4": {
+    "availability": {
+      "timeout": 180
+    },
+    "friendly_name": "Bad Wassersensor"
+  },
   "0x54ef44100180e57a": {
+    "availability": {
+      "timeout": 180
+    },
     "friendly_name": "Geschirrspüler Tür"
   },
   "0x7cb03eaa0a0b9c94": {
